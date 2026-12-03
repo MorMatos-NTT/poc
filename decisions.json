@@ -1,0 +1,9 @@
+{
+  "approved": ["US-006", "US-008"],
+  "resolved": {
+    "AMB-F-003": "ASSUMPTION: read = Registered or OSMDbAdmin; write (create/update person) = OSMDbAdmin only; no implicit role inheritance; 401 without a session, 403 without the role. Roles are simulated in tests (ADR-0002).",
+    "AMB-F-006": "ASSUMPTION: field and date invariants are enforced in the backend, not only in the client.",
+    "AMB-F-011": "ASSUMPTION: list people ordered by surname, name, id; no pagination; empty list returns 200 with [].",
+    "AMB-F-012": "ASSUMPTION: Name and Surname required, max 50 chars; DateOfBirth required and must be before today (today or future rejected); DateOfDeath optional, null means unknown, no 1900-01-01 sentinel; birth after death rejected, equal allowed; dates are ISO-8601 dates without time. Unknown person id returns 404; duplicate people allowed; errors return codes, never localised text. A-1: \"today\" is the server date in UTC from an injectable Clock. A-2: the 1900-01-01 sentinel of BR-011/AC-05 does not apply; birth is compared with death only when death is present. A-3: an unknown date of death is null/absent in responses."
+  }
+}
