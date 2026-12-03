@@ -46,6 +46,10 @@
       <artifactId>spring-core</artifactId>
     </dependency>
     <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-context</artifactId>
+    </dependency>
+    <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-annotations</artifactId>
     </dependency>
@@ -68,6 +72,25 @@
               <generateSupportingFiles>false</generateSupportingFiles>
               <generateModelTests>false</generateModelTests>
               <modelPackage>com.example.contracts.example</modelPackage>
+              <configOptions>
+                <useSpringBoot3>true</useSpringBoot3>
+                <useJakartaEe>true</useJakartaEe>
+                <openApiNullable>false</openApiNullable>
+                <useBeanValidation>true</useBeanValidation>
+                <serializationLibrary>jackson</serializationLibrary>
+              </configOptions>
+            </configuration>
+          </execution>
+          <execution>
+            <id>people</id>
+            <goals><goal>generate</goal></goals>
+            <configuration>
+              <inputSpec>${project.basedir}/openapi/people.yaml</inputSpec>
+              <generatorName>spring</generatorName>
+              <generateApis>false</generateApis>
+              <generateSupportingFiles>false</generateSupportingFiles>
+              <generateModelTests>false</generateModelTests>
+              <modelPackage>com.example.contracts.people</modelPackage>
               <configOptions>
                 <useSpringBoot3>true</useSpringBoot3>
                 <useJakartaEe>true</useJakartaEe>
