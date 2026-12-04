@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Aggregator only: lets IDEs import the Maven projects of this repository that consume contracts-dto.
-  contracts is deliberately NOT a module: IDEs would then resolve contracts-dto from the workspace, where the
+  Aggregator only: lets IDEs import the Maven projects of this repository that consume poc-contracts-dto.
+  contracts is deliberately NOT a module: IDEs would then resolve poc-contracts-dto from the workspace, where the
   generated DTO sources are not a source folder, and backend would not see them. backend and acceptance use the
   published jar in ~/.m2 instead; after a contract change run `contracts\mvnw.cmd -B install` first.
   It does not change how any module builds; each module keeps its own parent and version.

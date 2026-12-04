@@ -15,7 +15,7 @@
   </parent>
 
   <groupId>com.example</groupId>
-  <artifactId>acceptance</artifactId>
+  <artifactId>poc-acceptance</artifactId>
   <version>0.1.0</version>
 
   <properties>
@@ -41,7 +41,7 @@
   <dependencies>
     <dependency>
       <groupId>com.example.contracts</groupId>
-      <artifactId>contracts-dto</artifactId>
+      <artifactId>poc-contracts-dto</artifactId>
       <version>0.1.0</version>
     </dependency>
     <dependency>
