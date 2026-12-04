@@ -5,8 +5,8 @@
 - Contract impact: none
 - Contract version: 0.1.0
 - Contract operations: `openapi/people.yaml`: operations `getPerson`, `createPerson`, `updatePerson` (no contract change)
-- Readiness: pending Readiness re-check and owner approval of the ACs. The role-based visibility gap is handled by an ASSUMPTION and an open question (see Decisions and assumptions).
-- Approval: scope approved by the POC owner on 2026-12-04 as scope "minimal list and form" (a simple Angular UI to exercise the approved backend API). The acceptance-criteria text of this story is PENDING owner approval; it is not approved yet.
+- Readiness: ready (Readiness re-check: go; ACs approved by the owner on 2026-12-04). The role-based visibility gap is handled by an ASSUMPTION and an open question (see Decisions and assumptions).
+- Approval: scope and acceptance-criteria text approved by the POC owner on 2026-12-04, including the recorded assumptions listed in the owner-confirmation open question.
 - Dependencies:
   - Backend stories US-006 and US-008 (operations `listPeople`, `getPerson`, `createPerson`, `updatePerson`; contract 0.1.0 approved and frozen). No other module or event.
   - Companion story US-006-FE (people list) provides the application shell, the redirects, the route `/app/people`, the language selector, the success notice, the shared error mapper with its closed set of known codes, all shared i18n keys (`common.*`, `people.fields.*`, `errors.*`) and the development tooling. This story defines the routes `/app/people/new` and `/app/people/:id` and adds only the keys listed below (`people.form.*`, `fieldErrors.*`); it reuses the shared keys without redefining them.
