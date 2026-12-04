@@ -1,12 +1,50 @@
 {
-  "app": { "title": "Exemplo" },
-  "example": {
-    "heading": "Detalhes do exemplo",
-    "loading": "A carregar…",
-    "notFound": "Não foi possível encontrar este exemplo.",
-    "error": "Algo correu mal. Tente novamente.",
-    "idLabel": "Identificador",
-    "nameLabel": "Nome",
-    "language": "Idioma"
+  "app": { "title": "Pessoas" },
+  "common": {
+    "retry": "Tentar novamente",
+    "language": "Idioma",
+    "languageName": { "en": "English", "pt": "Português" }
+  },
+  "people": {
+    "list": {
+      "title": "Pessoas",
+      "caption": "Lista de pessoas",
+      "add": "Adicionar pessoa",
+      "loading": "A carregar pessoas…",
+      "empty": "Ainda não há pessoas.",
+      "created": "Pessoa adicionada.",
+      "updated": "Pessoa atualizada."
+    },
+    "fields": {
+      "name": "Nome",
+      "surname": "Apelido",
+      "dateOfBirth": "Data de nascimento",
+      "dateOfDeath": "Data de falecimento"
+    },
+    "form": {
+      "titleCreate": "Adicionar pessoa",
+      "titleEdit": "Detalhes da pessoa",
+      "loading": "A carregar pessoa…",
+      "hint": "Todos os campos são obrigatórios, exceto os marcados como opcionais.",
+      "optional": "(opcional)",
+      "save": "Guardar",
+      "back": "Voltar"
+    }
+  },
+  "errors": {
+    "UNAUTHENTICATED": "Não tem sessão iniciada.",
+    "FORBIDDEN": "Não tem permissão para fazer isto.",
+    "PERSON_NOT_FOUND": "Esta pessoa não existe.",
+    "VALIDATION_FAILED": "Alguns valores não são válidos. Verifique o formulário.",
+    "MALFORMED_REQUEST": "Não foi possível entender o pedido.",
+    "GENERIC": "Algo correu mal. Tente novamente."
+  },
+  "fieldErrors": {
+    "REQUIRED": "Este campo é obrigatório.",
+    "TOO_LONG": "Use no máximo {{max}} caracteres.",
+    "INVALID_FORMAT": "Introduza uma data válida.",
+    "DATE_OF_BIRTH_NOT_BEFORE_TODAY": "A data de nascimento tem de ser anterior a hoje.",
+    "DATE_OF_BIRTH_AFTER_DATE_OF_DEATH": "A data de nascimento não pode ser posterior à data de falecimento.",
+    "GENERIC": "Este valor não é válido."
   }
 }

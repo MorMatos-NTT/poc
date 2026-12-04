@@ -1,3 +1,14 @@
+<header class="shell-header">
+  <ng-container *transloco="let t">
+    <label for="language">{{ t('common.language') }}</label>
+    <select id="language" (change)="choose($any($event.target).value)">
+      @for (lang of language.languages; track lang) {
+        <option [value]="lang" [selected]="lang === language.lang()">{{ t('common.languageName.' + lang) }}</option>
+      }
+    </select>
+  </ng-container>
+  <app-dev-user-selector />
+</header>
 <main>
   <router-outlet />
 </main>

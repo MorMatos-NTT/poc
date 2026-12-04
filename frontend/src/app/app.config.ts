@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { provideTransloco } from '@jsverse/transloco';
 import { routes } from './app.routes';
 import { credentialsInterceptor } from './credentials.interceptor';
+import { devInterceptors } from './dev/dev-tools';
 import { TranslocoHttpLoader } from './transloco-loader';
 
 export const appConfig: ApplicationConfig = {
@@ -11,7 +12,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
     // Auth, when present, is a backend session cookie: send it and echo the XSRF token.
-    provideHttpClient(withInterceptors([credentialsInterceptor]), withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' })),
+    provideHttpClient(withInterceptors([credentialsInterceptor, ...devInterceptors]), withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' })),
     provideTransloco({
       config: {
         availableLangs: ['en', 'pt'],

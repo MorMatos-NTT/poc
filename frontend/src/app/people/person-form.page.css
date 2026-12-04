@@ -1,0 +1,17 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-width: 24rem;
+  margin-bottom: 1rem;
+}
+
+.field-error,
+.form-error {
+  margin: 0;
+  font-weight: 600;
+}
+
+button[type='submit'] {
+  margin-right: 1rem;
+}

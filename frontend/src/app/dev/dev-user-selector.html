@@ -1,0 +1,6 @@
+<label for="dev-user">Test user (dev only)</label>
+<select id="dev-user" (change)="choose($any($event.target).value)">
+  @for (user of users; track user) {
+    <option [value]="user" [selected]="user === service.user()">{{ user }}</option>
+  }
+</select>

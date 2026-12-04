@@ -1,0 +1,48 @@
+<ng-container *transloco="let t">
+  <h1>{{ t(id() === null ? 'people.form.titleCreate' : 'people.form.titleEdit') }}</h1>
+
+  @let l = load();
+  @if (l.kind === 'loading') {
+    <p role="status">{{ t('people.form.loading') }}</p>
+  } @else if (l.kind === 'error') {
+    <p role="alert">{{ t(l.key) }}</p>
+    @if (l.retry) {
+      <button type="button" (click)="fetch()">{{ t('common.retry') }}</button>
+    }
+    <a routerLink="/app/people">{{ t('people.form.back') }}</a>
+  } @else {
+    <form novalidate (submit)="submit($event)">
+      <p>{{ t('people.form.hint') }}</p>
+
+      @if (formKey(); as key) {
+        <div id="person-form-error" role="alert" tabindex="-1" class="form-error">{{ t(key) }}</div>
+      }
+
+      @for (field of fields; track field) {
+        <div class="field">
+          <label [for]="'person-' + field"
+            >{{ t('people.fields.' + field) }}@if (field === 'dateOfDeath') {
+              {{ t('people.form.optional') }}
+            }</label
+          >
+          <input
+            [id]="'person-' + field"
+            [name]="field"
+            [type]="inputType(field)"
+            [value]="values()[field]"
+            [attr.aria-invalid]="messages()[field] ? 'true' : null"
+            [attr.aria-describedby]="messages()[field] ? 'person-' + field + '-error' : null"
+            (input)="edit(field, $any($event.target).value)"
+            (blur)="blur(field)"
+          />
+          @if (messages()[field]; as code) {
+            <p [id]="'person-' + field + '-error'" class="field-error">{{ t('fieldErrors.' + code, { max: maxLength }) }}</p>
+          }
+        </div>
+      }
+
+      <button type="submit" [disabled]="saving()">{{ t('people.form.save') }}</button>
+      <a routerLink="/app/people">{{ t('people.form.back') }}</a>
+    </form>
+  }
+</ng-container>

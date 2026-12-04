@@ -1,12 +1,50 @@
 {
-  "app": { "title": "Example" },
-  "example": {
-    "heading": "Example details",
-    "loading": "Loading…",
-    "notFound": "We could not find this example.",
-    "error": "Something went wrong. Please try again.",
-    "idLabel": "Identifier",
-    "nameLabel": "Name",
-    "language": "Language"
+  "app": { "title": "People" },
+  "common": {
+    "retry": "Try again",
+    "language": "Language",
+    "languageName": { "en": "English", "pt": "Português" }
+  },
+  "people": {
+    "list": {
+      "title": "People",
+      "caption": "People catalogue",
+      "add": "Add person",
+      "loading": "Loading people…",
+      "empty": "No people yet.",
+      "created": "Person added.",
+      "updated": "Person updated."
+    },
+    "fields": {
+      "name": "Name",
+      "surname": "Surname",
+      "dateOfBirth": "Date of birth",
+      "dateOfDeath": "Date of death"
+    },
+    "form": {
+      "titleCreate": "Add person",
+      "titleEdit": "Person details",
+      "loading": "Loading person…",
+      "hint": "All fields are required unless marked optional.",
+      "optional": "(optional)",
+      "save": "Save",
+      "back": "Back"
+    }
+  },
+  "errors": {
+    "UNAUTHENTICATED": "You are not signed in.",
+    "FORBIDDEN": "You don't have permission to do this.",
+    "PERSON_NOT_FOUND": "This person doesn't exist.",
+    "VALIDATION_FAILED": "Some values aren't valid. Check the form.",
+    "MALFORMED_REQUEST": "The request couldn't be understood.",
+    "GENERIC": "Something went wrong. Try again."
+  },
+  "fieldErrors": {
+    "REQUIRED": "This field is required.",
+    "TOO_LONG": "Use at most {{max}} characters.",
+    "INVALID_FORMAT": "Enter a valid date.",
+    "DATE_OF_BIRTH_NOT_BEFORE_TODAY": "Date of birth must be before today.",
+    "DATE_OF_BIRTH_AFTER_DATE_OF_DEATH": "Date of birth can't be after date of death.",
+    "GENERIC": "This value isn't valid."
   }
 }
