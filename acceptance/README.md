@@ -27,6 +27,17 @@ acceptance/
 Every test carries `@Tag("US-0nn/AC-nn")` and the same qualified id in its display name or parameterized
 name, so both a tag filter and the repo gate (which greps for `AC-nn`) find it.
 
+## IDE and standalone use
+
+`pom.xml` in this folder makes it a Maven project, so IDEs resolve JUnit, AssertJ and the Spring test libraries. It compiles the sources and resources of `../backend` together with the suite, so no copy is needed to compile or run it:
+
+```powershell
+cd poc\acceptance
+..\backend\mvnw.cmd -B "-Dtest=com.example.backend.acceptance.**" test
+```
+
+Keep its dependencies in sync with `../backend/pom.xml`. It uses the backend's `src/test/resources`, so the database settings under test are the backend's own. If the IDE still shows import errors after opening the folder, run "Java: Clean Java Language Server Workspace".
+
 ## Copy and run
 
 1. Copy the test folder into the backend, keeping the package path:
