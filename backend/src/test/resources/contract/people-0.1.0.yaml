@@ -1,0 +1,326 @@
+openapi: 3.1.0
+info:
+  title: People module
+  version: 0.1.0
+  description: >-
+    Backend contract of the `people` module: list, read, create and update a person.
+    Source stories: US-006 and US-008. Authorization follows ADR-0002 (simulated roles, no login flow):
+    roles `Registered` and `OSMDbAdmin` come from the security context; there is no implicit role inheritance.
+    The backend returns error codes only, never localised text.
+    Dates are ISO-8601 dates without time. "Today" is the server date in UTC, taken from an injectable clock.
+  contact:
+    name: People module owners
+servers:
+  - url: /
+    description: Same origin as the application; no path prefix.
+security:
+  - sessionCookie: []
+paths:
+  /people:
+    get:
+      operationId: listPeople
+      summary: List all people
+      description: >-
+        Returns every person, ordered ascending by surname, then name, then id. Text (surname, name) is compared
+        by Unicode code point, case-sensitive, with no locale collation, so the order does not depend on the database.
+        No pagination, filtering or search. An empty catalogue returns `200` with `[]`.
+        Allowed roles: `Registered` or `OSMDbAdmin`.
+      x-allowed-roles: [Registered, OSMDbAdmin]
+      responses:
+        '200':
+          description: All people, possibly empty.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Person' }
+              examples:
+                withPeople:
+                  summary: Two people, one with a known date of death
+                  value:
+                    - id: 2
+                      name: Ada
+                      surname: Lovelace
+                      dateOfBirth: '1815-12-10'
+                      dateOfDeath: '1852-11-27'
+                    - id: 1
+                      name: Grace
+                      surname: Murray
+                      dateOfBirth: '1980-05-17'
+                      dateOfDeath: null
+                empty:
+                  summary: No people exist
+                  value: []
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      operationId: createPerson
+      summary: Create a person
+      description: >-
+        Creates a person with a server-generated id. Duplicate people (same name, surname and dates) are allowed.
+        Allowed roles: `OSMDbAdmin` only.
+      x-allowed-roles: [OSMDbAdmin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PersonInput' }
+            examples:
+              withoutDeathDate:
+                summary: Unknown date of death (omitted or null)
+                value:
+                  name: Grace
+                  surname: Murray
+                  dateOfBirth: '1980-05-17'
+              withDeathDate:
+                summary: Known date of death
+                value:
+                  name: Ada
+                  surname: Lovelace
+                  dateOfBirth: '1815-12-10'
+                  dateOfDeath: '1852-11-27'
+      responses:
+        '201':
+          description: Person created.
+          headers:
+            Location:
+              description: Relative URI of the created person, `/people/{id}`.
+              schema: { type: string }
+              example: /people/1
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Person' }
+              examples:
+                created:
+                  value:
+                    id: 1
+                    name: Grace
+                    surname: Murray
+                    dateOfBirth: '1980-05-17'
+                    dateOfDeath: null
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /people/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: >-
+          Person identifier (int64). A non-integer value, or an integer outside the int64 range, returns `400`
+          with code `MALFORMED_REQUEST` (after the `401` and `403` checks).
+        schema: { type: integer, format: int64 }
+        example: 1
+    get:
+      operationId: getPerson
+      summary: Get a person by id
+      description: 'Allowed roles: `Registered` or `OSMDbAdmin`.'
+      x-allowed-roles: [Registered, OSMDbAdmin]
+      responses:
+        '200':
+          description: The person.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Person' }
+              examples:
+                found:
+                  value:
+                    id: 2
+                    name: Ada
+                    surname: Lovelace
+                    dateOfBirth: '1815-12-10'
+                    dateOfDeath: '1852-11-27'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/PersonNotFound' }
+    put:
+      operationId: updatePerson
+      summary: Update a person (full replacement)
+      description: >-
+        Replaces name, surname, dateOfBirth and dateOfDeath of an existing person; the id never changes.
+        An omitted or null `dateOfDeath` clears the stored date of death. Never creates a person.
+        Check order: 401, 403, 400, 404.
+        Allowed roles: `OSMDbAdmin` only.
+      x-allowed-roles: [OSMDbAdmin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PersonInput' }
+            examples:
+              update:
+                value:
+                  name: Ada
+                  surname: King
+                  dateOfBirth: '1815-12-10'
+                  dateOfDeath: '1852-11-27'
+      responses:
+        '200':
+          description: Person updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Person' }
+              examples:
+                updated:
+                  value:
+                    id: 2
+                    name: Ada
+                    surname: King
+                    dateOfBirth: '1815-12-10'
+                    dateOfDeath: '1852-11-27'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/PersonNotFound' }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+      description: >-
+        Server-side session cookie (HttpOnly, Secure, SameSite). Tokens never reach the client.
+        POC: no login flow exists; tests simulate users and roles (ADR-0002).
+  responses:
+    Unauthenticated:
+      description: No session. Code `UNAUTHENTICATED`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            unauthenticated:
+              value: { code: UNAUTHENTICATED }
+    Forbidden:
+      description: Session without any role allowed for the operation. Code `FORBIDDEN`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            forbidden:
+              value: { code: FORBIDDEN }
+    PersonNotFound:
+      description: No person with the given id. Code `PERSON_NOT_FOUND`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            notFound:
+              value: { code: PERSON_NOT_FOUND }
+    BadRequest:
+      description: >-
+        Invalid request. Code `VALIDATION_FAILED` (with `fieldErrors`, at most one entry per field, in the fixed
+        field order name, surname, dateOfBirth, dateOfDeath) or `MALFORMED_REQUEST` (body not readable JSON,
+        a JSON value of the wrong type for any field, or a path id that is not an int64).
+        Wrong JSON type rule: a number, boolean, object or array for ANY field, including the date fields, is
+        `MALFORMED_REQUEST`; a string that is not a valid ISO-8601 calendar date (for example `2020-13-40` or
+        `10/05/2020`) is `VALIDATION_FAILED` with field error `INVALID_FORMAT`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            validationFailed:
+              summary: Several invalid fields reported together
+              value:
+                code: VALIDATION_FAILED
+                fieldErrors:
+                  - { field: name, code: REQUIRED }
+                  - { field: surname, code: TOO_LONG }
+                  - { field: dateOfBirth, code: DATE_OF_BIRTH_AFTER_DATE_OF_DEATH }
+            birthNotBeforeToday:
+              value:
+                code: VALIDATION_FAILED
+                fieldErrors:
+                  - { field: dateOfBirth, code: DATE_OF_BIRTH_NOT_BEFORE_TODAY }
+            malformed:
+              value: { code: MALFORMED_REQUEST }
+  schemas:
+    Person:
+      type: object
+      description: A person as returned by the API. `dateOfDeath` is always present; `null` means unknown.
+      required: [id, name, surname, dateOfBirth, dateOfDeath]
+      properties:
+        id: { type: integer, format: int64, description: Server-generated identifier. }
+        name: { type: string, maxLength: 50 }
+        surname: { type: string, maxLength: 50 }
+        dateOfBirth: { type: string, format: date }
+        dateOfDeath:
+          type: [string, 'null']
+          format: date
+          description: Null when unknown.
+    PersonInput:
+      type: object
+      description: >-
+        Create or update payload. Unknown properties (including `id`) are ignored.
+        Validation rules are enforced by the backend and reported with field error codes.
+        Typing choice (documented leniency): `name`, `surname` and `dateOfBirth` are declared as plain non-nullable
+        types so generated DTOs stay simple. The backend is deliberately lenient: a missing or `null` value for
+        these fields is NOT a schema-level rejection but a `400 VALIDATION_FAILED` with field error `REQUIRED`,
+        and a string that is not a valid ISO-8601 date is `INVALID_FORMAT` even though `format: date` is declared.
+        Schema validators must therefore not be used to reject requests before the backend; the runtime
+        behaviour described here is authoritative. A JSON value of the wrong type (number, boolean, object or array)
+        for ANY field, including the date fields, is `400 MALFORMED_REQUEST`, not a field error.
+      required: [name, surname, dateOfBirth]
+      properties:
+        name:
+          type: string
+          maxLength: 50
+          description: >-
+            Required; null, missing or blank is `REQUIRED`; more than 50 Unicode code points (not UTF-16 units
+            or bytes) is `TOO_LONG`; a non-string JSON value is `MALFORMED_REQUEST`.
+        surname:
+          type: string
+          maxLength: 50
+          description: >-
+            Required; null, missing or blank is `REQUIRED`; more than 50 Unicode code points (not UTF-16 units
+            or bytes) is `TOO_LONG`; a non-string JSON value is `MALFORMED_REQUEST`.
+        dateOfBirth:
+          type: string
+          format: date
+          description: >-
+            Required; missing or null is `REQUIRED`; a non-string JSON value is `MALFORMED_REQUEST`;
+            a string that is not an ISO-8601 calendar date is `INVALID_FORMAT`;
+            today (UTC) or later is `DATE_OF_BIRTH_NOT_BEFORE_TODAY`;
+            after a present `dateOfDeath` is `DATE_OF_BIRTH_AFTER_DATE_OF_DEATH` (equal is accepted).
+        dateOfDeath:
+          type: [string, 'null']
+          format: date
+          description: >-
+            Optional; null or omitted means unknown; a non-string, non-null JSON value is `MALFORMED_REQUEST`;
+            a string that is not an ISO-8601 calendar date is `INVALID_FORMAT`.
+    Error:
+      type: object
+      description: Error model. Codes only, never localised text.
+      required: [code]
+      properties:
+        code: { $ref: '#/components/schemas/ErrorCode' }
+        fieldErrors:
+          type: array
+          description: >-
+            Present only with `VALIDATION_FAILED`; at most one entry per field. Entries follow the fixed field
+            order name, surname, dateOfBirth, dateOfDeath (not the order of the request body).
+          items: { $ref: '#/components/schemas/FieldError' }
+    FieldError:
+      type: object
+      required: [field, code]
+      properties:
+        field: { $ref: '#/components/schemas/ErrorField' }
+        code: { $ref: '#/components/schemas/FieldErrorCode' }
+    ErrorCode:
+      type: string
+      enum: [UNAUTHENTICATED, FORBIDDEN, PERSON_NOT_FOUND, VALIDATION_FAILED, MALFORMED_REQUEST]
+    ErrorField:
+      type: string
+      enum: [name, surname, dateOfBirth, dateOfDeath]
+    FieldErrorCode:
+      type: string
+      description: >-
+        Per field, the first failing check wins in this order: REQUIRED or INVALID_FORMAT, TOO_LONG,
+        DATE_OF_BIRTH_NOT_BEFORE_TODAY, DATE_OF_BIRTH_AFTER_DATE_OF_DEATH.
+        The cross-field check runs only when both dates are valid.
+      enum:
+        - REQUIRED
+        - TOO_LONG
+        - INVALID_FORMAT
+        - DATE_OF_BIRTH_NOT_BEFORE_TODAY
+        - DATE_OF_BIRTH_AFTER_DATE_OF_DEATH
