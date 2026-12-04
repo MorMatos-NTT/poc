@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Aggregator only: lets IDEs import the three Maven projects of this repository.
+  It does not change how any module builds; each module keeps its own parent and version.
+  Build from here with: backend\mvnw.cmd -B -f pom.xml <goal>
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.example.poc</groupId>
+  <artifactId>poc</artifactId>
+  <version>0.0.0</version>
+  <packaging>pom</packaging>
+
+  <modules>
+    <module>contracts</module>
+    <module>backend</module>
+    <module>acceptance</module>
+  </modules>
+</project>
