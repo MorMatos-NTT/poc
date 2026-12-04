@@ -102,6 +102,22 @@
           </execution>
         </executions>
       </plugin>
+      <plugin>
+        <!-- Lets IDEs (m2e) see the classes generated above as a source folder. Same folder the generator already uses. -->
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <version>3.6.1</version>
+        <executions>
+          <execution>
+            <id>generated-dtos-source-folder</id>
+            <phase>generate-sources</phase>
+            <goals><goal>add-source</goal></goals>
+            <configuration>
+              <sources><source>${project.build.directory}/generated-sources/openapi/src/main/java</source></sources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
     </plugins>
   </build>
 </project>
