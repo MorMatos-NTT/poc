@@ -1,11 +1,22 @@
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
-import { formatDate } from '@angular/common';
+import { formatDate, PlatformLocation } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { Routes } from '@angular/router';
 import { routes } from '../app.routes';
 import { ApiError, ErrorCode, Person } from './api-types';
 import { PeopleListPage } from './people-list.page';
-import { Mounted, mount, RAW_KEY, StubPage, switchLanguage, text, translations } from '../../testing/test-app';
+import {
+  historyGo,
+  historyState,
+  Mounted,
+  mount,
+  mountReloaded,
+  RAW_KEY,
+  StubPage,
+  switchLanguage,
+  text,
+  translations,
+} from '../../testing/test-app';
 
 // Stub routes: this story is testable without US-008-FE (the form is not rendered here).
 const listRoutes: Routes = [
@@ -55,6 +66,17 @@ describe('People list page (US-006-FE)', () => {
       expect(m.el.querySelector('h1')?.textContent).toBe(t.people.list.title);
     }
   });
+
+  // US-006-FE/AC-01
+  it.each(['/app/nowhere', '/app/people/1/extra', '/app/people/new/x', '/app/a/b/c'])(
+    'US-006-FE/AC-01 the unknown URL %s redirects to /app/people',
+    async (url) => {
+      const m = await mount(routes, url);
+      expect(m.router.url).toBe('/app/people');
+      await answer(m, []);
+      expect(m.el.querySelector('h1')?.textContent).toBe(t.people.list.title);
+    },
+  );
 
   // US-006-FE/AC-02
   it('US-006-FE/AC-02 sends exactly one GET /people and shows only the loading indicator until it answers', async () => {
@@ -113,6 +135,45 @@ describe('People list page (US-006-FE)', () => {
     expect(adaPt[3]).toBe(formatDate('1852-11-27', 'mediumDate', 'pt-PT'));
     expect(gracePt[3]).toBe('');
     expect(text(m.el)).not.toContain('null');
+  });
+
+  // US-006-FE/AC-04
+  describe('US-006-FE/AC-04 no time-zone shift under a real non-UTC process time zone', () => {
+    // `@types/node` is not a dependency: reach the Node process through globalThis.
+    const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
+    const original = env['TZ'];
+    afterEach(() => {
+      if (original === undefined) delete env['TZ'];
+      else env['TZ'] = original;
+    });
+
+    // [zone, getTimezoneOffset() in January, local day of the UTC-midnight instant of 2000-01-01]
+    it.each<[string, number, number]>([
+      ['Pacific/Pago_Pago', 660, 31], // UTC-11: a UTC-based conversion would show the previous day
+      ['America/Los_Angeles', 480, 31],
+      ['Pacific/Kiritimati', -840, 1], // UTC+14
+    ])('%s', async (zone, offset, naiveDay) => {
+      env['TZ'] = zone;
+      // the zone really took effect (otherwise this test would be vacuous)
+      expect(new Date(2000, 0, 1).getTimezoneOffset()).toBe(offset);
+      expect(new Date('2000-01-01').getDate()).toBe(naiveDay);
+
+      const people: Person[] = [
+        { id: 1, name: 'A', surname: 'A', dateOfBirth: '1815-12-10', dateOfDeath: '1852-11-27' },
+        { id: 2, name: 'B', surname: 'B', dateOfBirth: '2000-01-01', dateOfDeath: '1999-12-31' },
+      ];
+      const m = await openList();
+      await answer(m, people);
+      expect(rows(m.el).map((r) => cells(r).slice(2))).toEqual([
+        ['Dec 10, 1815', 'Nov 27, 1852'],
+        ['Jan 1, 2000', 'Dec 31, 1999'],
+      ]);
+      await switchLanguage(m, 'pt');
+      expect(rows(m.el).map((r) => cells(r).slice(2))).toEqual([
+        ['10/12/1815', '27/11/1852'],
+        ['01/01/2000', '31/12/1999'],
+      ]);
+    });
   });
 
   // US-006-FE/AC-05
@@ -199,12 +260,62 @@ describe('People list page (US-006-FE)', () => {
   );
 
   // US-006-FE/AC-08
-  it('US-006-FE/AC-08 ignores history.state: only the navigation state counts', async () => {
-    history.replaceState({ saved: 'created' }, '');
-    const m = await openList();
+  it('US-006-FE/AC-08 a reload (initial navigation) whose history entry still carries saved shows no message and cleans the entry', async () => {
+    const m = await mountReloaded(listRoutes, '/app/people', { saved: 'created', navigationId: 7, ɵrouterPageId: 7 });
     await answer(m, [ada]);
     expect(text(m.el)).not.toContain(t.people.list.created);
-    history.replaceState(null, '');
+    expect(m.el.querySelector('[role="status"]')).toBeNull();
+    expect(historyState()).not.toHaveProperty('saved');
+  });
+
+  // US-006-FE/AC-08
+  it.each(['created', 'updated'])('US-006-FE/AC-08 %s: after the notice is shown the history entry no longer carries it, so a reload shows nothing', async (saved) => {
+    const first = await openList({ saved });
+    await answer(first, [ada]);
+    expect(first.el.querySelector('[role="status"]')).not.toBeNull();
+
+    const entry = historyState();
+    expect(entry).not.toHaveProperty('saved');
+    expect(entry).toHaveProperty('navigationId'); // the router's own keys are kept
+
+    const reloaded = await mountReloaded(listRoutes, '/app/people', entry!);
+    await answer(reloaded, [ada]);
+    expect(reloaded.el.querySelector('[role="status"]')).toBeNull();
+    expect(text(reloaded.el)).not.toContain(t.people.list[saved as 'created' | 'updated']);
+  });
+
+  // US-006-FE/AC-08
+  it('US-006-FE/AC-08 Back/Forward (popstate) restoring an entry that carries saved shows no message', async () => {
+    const m = await openList();
+    await answer(m, [ada]);
+    // the entry of the list carries `saved` again, as if it had been written by an earlier visit
+    TestBed.inject(PlatformLocation).replaceState({ ...historyState(), saved: 'created' }, '', '/app/people');
+    await m.router.navigateByUrl('/app/people/new');
+    await m.settle();
+
+    await historyGo(m, -1); // Back: popstate with the restored state { saved: 'created', navigationId, ... }
+    expect(m.router.url).toBe('/app/people');
+    await answer(m, [ada]);
+    expect(m.el.querySelector('h1')?.textContent).toBe(t.people.list.title);
+    expect(m.el.querySelector('[role="status"]')).toBeNull();
+    expect(historyState()).not.toHaveProperty('saved');
+
+    await historyGo(m, 1); // Forward to the form and Back again: still nothing
+    await historyGo(m, -1);
+    await answer(m, [ada]);
+    expect(m.el.querySelector('[role="status"]')).toBeNull();
+  });
+
+  // US-006-FE/AC-08
+  it('US-006-FE/AC-08 a notice shown by a navigation of the app is not replayed by Back after leaving the list', async () => {
+    const m = await openList({ saved: 'updated' });
+    await answer(m, [ada]);
+    expect(text(m.el)).toContain(t.people.list.updated);
+    await m.router.navigateByUrl('/app/people/new');
+    await m.settle();
+    await historyGo(m, -1);
+    await answer(m, [ada]);
+    expect(m.el.querySelector('[role="status"]')).toBeNull();
   });
 
   // US-006-FE/AC-09
@@ -277,6 +388,30 @@ describe('People list page (US-006-FE)', () => {
     await m2.settle();
     await answer(m2, []);
     expect(text(m2.el)).toContain(t.people.list.empty);
+  });
+
+  // US-006-FE/AC-12
+  it('US-006-FE/AC-12 focus moves to the alert after a failed load and to the loading region after "Try again", never to the body', async () => {
+    const m = await openList();
+    fail(m.http.expectOne('/people'), 500, null);
+    await m.settle();
+    expect(document.activeElement).toBe(m.el.querySelector('[role="alert"]'));
+
+    const retry = () => Array.from(m.el.querySelectorAll('button')).find((b) => text(b) === t.common.retry)!;
+    retry().click();
+    await m.settle();
+    expect(document.activeElement).toBe(m.el.querySelector('[role="status"]#list-loading'));
+
+    fail(m.http.expectOne('/people'), 503, null);
+    await m.settle();
+    expect(document.activeElement).toBe(m.el.querySelector('[role="alert"]'));
+
+    retry().click();
+    await m.settle();
+    m.http.expectOne('/people').flush([ada]);
+    await m.settle();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(m.el.querySelector('h1'));
   });
 
   // US-006-FE/AC-13

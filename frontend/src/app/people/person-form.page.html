@@ -1,11 +1,11 @@
 <ng-container *transloco="let t">
-  <h1>{{ t(id() === null ? 'people.form.titleCreate' : 'people.form.titleEdit') }}</h1>
+  <h1 tabindex="-1">{{ t(id() === null ? 'people.form.titleCreate' : 'people.form.titleEdit') }}</h1>
 
   @let l = load();
   @if (l.kind === 'loading') {
-    <p role="status">{{ t('people.form.loading') }}</p>
+    <p id="person-loading" role="status" tabindex="-1">{{ t('people.form.loading') }}</p>
   } @else if (l.kind === 'error') {
-    <p role="alert">{{ t(l.key) }}</p>
+    <p id="person-load-error" role="alert" tabindex="-1">{{ t(l.key) }}</p>
     @if (l.retry) {
       <button type="button" (click)="fetch()">{{ t('common.retry') }}</button>
     }
@@ -29,7 +29,8 @@
             [id]="'person-' + field"
             [name]="field"
             [type]="inputType(field)"
-            [value]="values()[field]"
+            [value]="initial()[field]"
+            [attr.aria-required]="field === 'dateOfDeath' ? null : 'true'"
             [attr.aria-invalid]="messages()[field] ? 'true' : null"
             [attr.aria-describedby]="messages()[field] ? 'person-' + field + '-error' : null"
             (input)="edit(field, $any($event.target).value)"

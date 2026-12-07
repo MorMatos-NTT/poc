@@ -1,3 +1,4 @@
+import { PlatformLocation } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, Injectable } from '@angular/core';
@@ -46,8 +47,7 @@ export interface Mounted {
   settle: () => Promise<void>;
 }
 
-/** Mounts the application shell, then navigates to `url` (optionally with router navigation state). */
-export async function mount(routes: Routes, url: string, state?: Record<string, unknown>): Promise<Mounted> {
+function create(routes: Routes) {
   TestBed.resetTestingModule(); // a test may mount more than once
   TestBed.configureTestingModule({ providers: provideTestApp(routes) });
   const fixture = TestBed.createComponent(App);
@@ -57,10 +57,41 @@ export async function mount(routes: Routes, url: string, state?: Record<string, 
     await fixture.whenStable();
     fixture.detectChanges();
   };
-  await settle();
-  await router.navigateByUrl(url, state ? { state } : undefined);
-  await settle();
-  return { fixture, http, router, el: fixture.nativeElement as HTMLElement, settle };
+  const mounted: Mounted = { fixture, http, router, el: fixture.nativeElement as HTMLElement, settle };
+  return mounted;
+}
+
+/** Mounts the application shell, then navigates to `url` (optionally with router navigation state). */
+export async function mount(routes: Routes, url: string, state?: Record<string, unknown>): Promise<Mounted> {
+  const m = create(routes);
+  await m.settle();
+  await m.router.navigateByUrl(url, state ? { state } : undefined);
+  await m.settle();
+  return m;
+}
+
+/**
+ * Mounts the shell as a browser does on a reload: the history entry already holds `entryState`
+ * (as the router wrote it, with its own keys) and the router runs its initial navigation to `url`.
+ */
+export async function mountReloaded(routes: Routes, url: string, entryState: Record<string, unknown>): Promise<Mounted> {
+  const m = create(routes);
+  await m.settle();
+  TestBed.inject(PlatformLocation).replaceState(entryState, '', url);
+  m.router.initialNavigation();
+  await m.settle();
+  return m;
+}
+
+/** The state of the current history entry. */
+export const historyState = () => TestBed.inject(PlatformLocation).getState() as Record<string, unknown> | null;
+
+/** Back or Forward in the browser: the history entry is restored and a `popstate` event is fired. */
+export async function historyGo(m: Mounted, delta: -1 | 1): Promise<void> {
+  m.router.initialNavigation(); // registers the popstate listener as the bootstrap does; a navigation was already requested
+  TestBed.inject(PlatformLocation).historyGo?.(delta);
+  await new Promise((resolve) => setTimeout(resolve)); // the router handles popstate in a timeout
+  await m.settle();
 }
 
 export const text = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();

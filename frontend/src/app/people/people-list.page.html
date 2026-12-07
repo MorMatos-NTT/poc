@@ -1,5 +1,5 @@
 <ng-container *transloco="let t">
-  <h1>{{ t('people.list.title') }}</h1>
+  <h1 tabindex="-1">{{ t('people.list.title') }}</h1>
 
   @if (notice) {
     <p role="status">{{ t('people.list.' + notice) }}</p>
@@ -9,10 +9,10 @@
 
   @let s = state();
   @if (s.kind === 'loading') {
-    <p role="status">{{ t('people.list.loading') }}</p>
+    <p id="list-loading" role="status" tabindex="-1">{{ t('people.list.loading') }}</p>
   } @else if (s.kind === 'error') {
-    <p role="alert">{{ t(s.key) }}</p>
-    <button type="button" (click)="load()">{{ t('common.retry') }}</button>
+    <p id="list-error" role="alert" tabindex="-1">{{ t(s.key) }}</p>
+    <button type="button" (click)="retry()">{{ t('common.retry') }}</button>
   } @else if (s.people.length === 0) {
     <p>{{ t('people.list.empty') }}</p>
   } @else {
@@ -27,7 +27,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (person of s.people; track $index) {
+        @for (person of s.people; track person.id) {
           <tr>
             <td><a [routerLink]="['/app/people', person.id]">{{ person.name }}</a></td>
             <td>{{ person.surname }}</td>

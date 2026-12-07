@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Routes } from '@angular/router';
 import { ApiError, ErrorCode, ErrorField, Person, PersonInput } from './api-types';
 import { PersonFormPage } from './person-form.page';
+import { isBlank } from './person-validation';
 import { Mounted, mount, RAW_KEY, StubPage, switchLanguage, text, translations } from '../../testing/test-app';
 
 // Stub route for the list: this story is testable without US-006-FE.
@@ -167,6 +168,70 @@ describe('Person form page (US-008-FE)', () => {
     m.http.expectNone('/people');
     expect(message(m, 'dateOfBirth')).toBe(t.fieldErrors.REQUIRED);
   });
+
+  // US-008-FE/AC-07
+  it.each<[ErrorField]>([['dateOfBirth'], ['dateOfDeath']])(
+    'US-008-FE/AC-07 an input event with an empty value on the %s date input never writes the element value back',
+    async (f) => {
+      const m = await openEdit();
+      const input = field(m, f);
+      // A browser reports '' for a partially typed date; record every programmatic write to the element.
+      const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+      const writes: string[] = [];
+      Object.defineProperty(input, 'value', {
+        configurable: true,
+        get(this: HTMLInputElement) {
+          return native.get!.call(this) as string;
+        },
+        set(this: HTMLInputElement, v: string) {
+          writes.push(v);
+          native.set!.call(this, v);
+        },
+      });
+      input.value = ''; // what the browser does while the date is incomplete
+      writes.length = 0;
+      input.dispatchEvent(new Event('input'));
+      await m.settle();
+      expect(writes).toEqual([]); // the handler did not write to the element
+
+      // the partial date still counts as empty on Save (birth: REQUIRED; death: sent as null)
+      await save(m);
+      if (f === 'dateOfBirth') {
+        m.http.expectNone('/people/5');
+        expect(message(m, 'dateOfBirth')).toBe(t.fieldErrors.REQUIRED);
+      } else {
+        expect(m.http.expectOne('/people/5').request.body.dateOfDeath).toBeNull();
+      }
+      expect(writes).toEqual([]);
+    },
+  );
+
+  // US-008-FE/AC-07
+  it.each(['\u001F', '\u3000', '\u1680', '\u2028', '\u000B'])(
+    'US-008-FE/AC-07 %j is blank like Java isBlank: REQUIRED, never TOO_LONG, no request',
+    async (blank) => {
+      const m = await openNew();
+      await fill(m, { name: blank, surname: blank.repeat(51), dateOfBirth: '1912-06-23' });
+      await save(m);
+      m.http.expectNone('/people');
+      expect(message(m, 'name')).toBe(t.fieldErrors.REQUIRED);
+      expect(message(m, 'surname')).toBe(t.fieldErrors.REQUIRED);
+    },
+  );
+
+  // US-008-FE/AC-07
+  it.each(['\u00A0', '\u2007', '\u202F', '\uFEFF'])(
+    'US-008-FE/AC-07 %j is not blank for Java isBlank (JavaScript trim would say blank): the request is sent as typed',
+    async (nonBlank) => {
+      const m = await openNew();
+      await fill(m, { name: nonBlank, surname: 'Turing', dateOfBirth: '1912-06-23' });
+      await save(m);
+      expect(message(m, 'name')).toBeUndefined();
+      const req = m.http.expectOne('/people');
+      expect(req.request.body.name).toBe(nonBlank);
+      req.flush({ id: 9, ...req.request.body }, { status: 201, statusText: 'Created' });
+    },
+  );
 
   // US-008-FE/AC-08
   it('US-008-FE/AC-08 more than 50 code points is TOO_LONG (limit 50); exactly 50 emoji passes; no maxlength', async () => {
@@ -517,5 +582,123 @@ describe('Person form page (US-008-FE)', () => {
     expect(message(m, 'surname')).toBe('Use at most 50 characters.');
     expect(field(m, 'name').value).toBe('Keep me');
     expect(field(m, 'surname').value).toBe('x'.repeat(51));
+  });
+
+  // US-008-FE/AC-02
+  it.each([
+    ['another id', '/app/people/6', 'Grace'],
+    ['create mode', '/app/people/new', ''],
+  ])('US-008-FE/AC-02 a param change to %s while a GET is pending drops the old GET: its late answer cannot overwrite the state', async (_n, url, name) => {
+    const m = await mount(formRoutes, '/app/people/5');
+    const old = m.http.expectOne('/people/5');
+    await m.router.navigateByUrl(url);
+    await m.settle();
+    expect(old.cancelled).toBe(true);
+    expect(() => old.flush(person)).toThrow(); // the late answer cannot be delivered
+
+    if (url !== '/app/people/new') m.http.expectOne('/people/6').flush(alive);
+    await m.settle();
+    expect(m.el.querySelector('[role="status"]')).toBeNull();
+    expect(field(m, 'name').value).toBe(name);
+    expect(field(m, 'surname').value).toBe(name === '' ? '' : 'Murray');
+    expect(m.el.querySelector('h1')?.textContent).toBe(name === '' ? t.people.form.titleCreate : t.people.form.titleEdit);
+  });
+
+  // US-008-FE/AC-12
+  it('US-008-FE/AC-12 leaving the page during a save: the late answer does not navigate', async () => {
+    const m = await mount([...formRoutes, { path: 'elsewhere', component: StubPage }], '/app/people/new');
+    await fill(m, valid);
+    await save(m);
+    const req = m.http.expectOne('/people');
+    const navigate = vi.spyOn(m.router, 'navigate');
+
+    await m.router.navigateByUrl('/elsewhere');
+    await m.settle();
+    expect(req.cancelled).toBe(true);
+    expect(() => req.flush({ id: 9 }, { status: 201, statusText: 'Created' })).toThrow();
+    await m.settle();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(m.router.url).toBe('/elsewhere');
+  });
+
+  // US-008-FE/AC-13
+  it('US-008-FE/AC-13 a param change during an update drops that save: it does not navigate and the new form can save', async () => {
+    const m = await openEdit();
+    await save(m);
+    const req = m.http.expectOne('/people/5');
+    const navigate = vi.spyOn(m.router, 'navigate');
+
+    await m.router.navigateByUrl('/app/people/6');
+    await m.settle();
+    expect(req.cancelled).toBe(true);
+    m.http.expectOne('/people/6').flush(alive);
+    await m.settle();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(m.router.url).toBe('/app/people/6');
+    expect(saveButton(m).disabled).toBe(false);
+  });
+
+  // US-008-FE/AC-06
+  it('US-008-FE/AC-06 focus moves to the alert after a failed load and to the loading region after "Try again", never to the body', async () => {
+    const m = await mount(formRoutes, '/app/people/5');
+    fail(m.http.expectOne('/people/5'), 500, null);
+    await m.settle();
+    expect(document.activeElement).toBe(m.el.querySelector('[role="alert"]'));
+
+    const retry = () => Array.from(m.el.querySelectorAll('button')).find((b) => text(b) === t.common.retry)!;
+    retry().click();
+    await m.settle();
+    expect(document.activeElement).toBe(m.el.querySelector('[role="status"]'));
+
+    fail(m.http.expectOne('/people/5'), 503, null);
+    await m.settle();
+    expect(document.activeElement).toBe(m.el.querySelector('[role="alert"]'));
+
+    retry().click();
+    await m.settle();
+    m.http.expectOne('/people/5').flush(person);
+    await m.settle();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(m.el.querySelector('h1'));
+  });
+
+  // US-008-FE/AC-05
+  it('US-008-FE/AC-05 focus moves to the alert after a failed load that has no Try again', async () => {
+    const m = await mount(formRoutes, '/app/people/99');
+    fail(m.http.expectOne('/people/99'), 404, { code: 'PERSON_NOT_FOUND' });
+    await m.settle();
+    expect(document.activeElement).toBe(m.el.querySelector('[role="alert"]'));
+  });
+
+  // US-008-FE/AC-20
+  it('US-008-FE/AC-20 the required inputs have aria-required="true" and the optional one has none', async () => {
+    const m = await openNew();
+    for (const f of ['name', 'surname', 'dateOfBirth'] as const) expect(field(m, f).getAttribute('aria-required')).toBe('true');
+    expect(field(m, 'dateOfDeath').hasAttribute('aria-required')).toBe(false);
+  });
+});
+
+describe('Blank rule (US-008-FE)', () => {
+  // US-008-FE/AC-07
+  it('US-008-FE/AC-07 the blank rule is exactly Java Character.isWhitespace for every code point', () => {
+    const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+    const whitespace = [
+      ...range(0x09, 0x0d),
+      ...range(0x1c, 0x20),
+      0x1680,
+      ...range(0x2000, 0x2006),
+      ...range(0x2008, 0x200a),
+      0x2028,
+      0x2029,
+      0x205f,
+      0x3000,
+    ];
+    const notWhitespace = [0x00a0, 0x2007, 0x202f, 0xfeff, 0x85, 0x200b, 0x180e, 0x08, 0x0e, 0x1b, 0x21, 0x41];
+    for (const cp of whitespace) expect(isBlank(String.fromCodePoint(cp)), `U+${cp.toString(16)}`).toBe(true);
+    for (const cp of notWhitespace) expect(isBlank(String.fromCodePoint(cp)), `U+${cp.toString(16)}`).toBe(false);
+    expect(isBlank('')).toBe(true);
+    expect(isBlank(' \u3000\t')).toBe(true);
+    expect(isBlank(' \u00A0 ')).toBe(false);
+    expect(isBlank('😀')).toBe(false);
   });
 });
