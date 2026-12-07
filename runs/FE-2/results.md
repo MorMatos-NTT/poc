@@ -22,3 +22,11 @@ CorreÃ§Ã£o dos defeitos do FE-1. Ponto de partida: tag `fe-1-output`. Resultado:
 ## Revisão (Reviewer, contexto novo)
 
 **PASS**: F1, F3, F4, F5, F6 e F2 confirmados como corrigidos, com testes que afirmam o comportamento (o teste de fuso não é vazio). 5 observações menores: foco em falha de carga sem verificar onde está o foco; sair a meio de um guardar aborta o pedido no cliente (o servidor pode já o ter processado); testes dependem de internos do Angular (?routerPageId, initialNavigation); o teste de fuso exige runner por processo; a rota curinga só cobre /app/**. O Reviewer não teve shell, por isso não correu gates nem diff.
+
+## Descida para Angular 21 (2026-12-07)
+
+Para alinhar com o POLICY.md do harness original (Angular 21), `poc\frontend` passou a usar o conjunto de dependências do `examples/frontend` integrado: `@angular/*` 21.2.27 (`build` e `cli` 21.2.31), TypeScript ~5.9.3, Vitest ^4.0.8, angular-eslint 21.4.0, lockfile do exemplo. Sem alterações ao código da aplicação.
+
+- `npm ci`, `lint` e `build` OK; **147/147 testes OK**; gates das duas US: PASS em `lint`, `test`, `build`, `no-handwritten-dtos`, `i18n-parity`, `angular-pin`, `frontend-business-rules`, `ac-coverage`. Continua a falhar `socket-pattern` (outro assunto).
+- **Node:** o Angular 21 serve com o Node 20, mas o `jsdom` 31 dos testes exige Node 22.14+ (com Node 20 o Vitest não arranca: erro da `undici`). Os testes continuam a precisar do Node 22.
+- **Browser (Chromium, contra o backend):** a mensagem de sucesso não reaparece em reload, Voltar nem Avançar (F1 confirmado); data parcial mantida (F3); datas `Jun 23, 1912` (en) e `23/06/1912` (pt); URL desconhecida redireciona para `/app/people`.
