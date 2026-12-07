@@ -18,3 +18,7 @@ Corre√ß√£o dos defeitos do FE-1. Ponto de partida: tag `fe-1-output`. Resultado:
 - N√£o verificado: aspeto visual dos alvos de 44 px; pt no browser.
 - Efeito colateral aceite: sair da p√°gina durante um guardar aborta o pedido no cliente; o servidor pode j√° o ter processado.
 - Reviewer: ainda n√£o voltou a rever esta ronda.
+
+## Revis„o (Reviewer, contexto novo)
+
+**PASS**: F1, F3, F4, F5, F6 e F2 confirmados como corrigidos, com testes que afirmam o comportamento (o teste de fuso n„o È vazio). 5 observaÁıes menores: foco em falha de carga sem verificar onde est· o foco; sair a meio de um guardar aborta o pedido no cliente (o servidor pode j· o ter processado); testes dependem de internos do Angular (?routerPageId, initialNavigation); o teste de fuso exige runner por processo; a rota curinga sÛ cobre /app/**. O Reviewer n„o teve shell, por isso n„o correu gates nem diff.
